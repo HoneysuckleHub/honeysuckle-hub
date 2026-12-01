@@ -2202,6 +2202,136 @@
 
     }
 
+const DEFAULT_HOUSEHOLD_MEMBERS = ['Mom', 'Dad', 'Kids'];
+
+    function buildPrintableCommandCenterHtml({
+      dayName,
+      dateLabel,
+      filterMember,
+      meals,
+      tomorrowName,
+      tomorrowDinner,
+      tomorrowMeats,
+      zoneTasks,
+      dailyTasks,
+      priorities
+    }) {
+      const renderTaskRows = (list, includeRoomTag = false) => {
+        if (!list || list.length === 0) {
+          return '<p class="empty-note">No tasks listed in this section.</p>';
+        }
+        return `<ul>${list
+          .map(t => {
+            const assignee = t.assignedTo && t.assignedTo !== 'Everyone'
+              ? `<span class="badge">${escapeHtml(t.assignedTo)}</span>`
+              : '';
+            const roomTag = includeRoomTag && t.roomName
+              ? `<span class="room-tag">${escapeHtml(t.roomName)}:</span> `
+              : '';
+            return `
+              <li class="${t.done ? 'checked' : ''}">
+                <span class="box">${t.done ? '&#10003;' : ''}</span>
+                <span>${roomTag}${escapeHtml(t.text)} ${assignee}</span>
+              </li>
+            `;
+          })
+          .join('')}</ul>`;
+      };
+
+      const mealsHtml = meals.length > 0
+        ? `<ul>${meals
+            .map(
+              m => `
+              <li>
+                <span class="box"></span>
+                <span><strong>${escapeHtml(m.slot)}:</strong> ${escapeHtml(m.recipe.name)}</span>
+              </li>`
+            )
+            .join('')}</ul>`
+        : '<p class="empty-note">No meals scheduled for today.</p>';
+
+      const freezerHtml = tomorrowDinner
+        ? `<div class="freezer-box">
+            <strong>Tomorrow&apos;s Dinner (${escapeHtml(tomorrowName)}):</strong> ${escapeHtml(tomorrowDinner.name)}
+            ${
+              tomorrowMeats.length > 0
+                ? `<br/><span>&#9744; Pull from freezer tonight: ${escapeHtml(tomorrowMeats.join(', '))}</span>`
+                : ''
+            }
+          </div>`
+        : '';
+
+      const subtitle =
+        filterMember && filterMember !== 'All'
+          ? `Checklist for ${escapeHtml(filterMember)}`
+          : 'Whole-Household Daily Checklist';
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Honeysuckle &amp; Co. — ${escapeHtml(dayName)} Command Center</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Lora:wght@400;600;700&family=Playfair+Display:ital,wght@0,600;1,500&display=swap" rel="stylesheet" />
+  <style>
+    @page { margin: 0.5in; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; background: #fff; color: #4a4238; font-family: 'Lora', Georgia, serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .toolbar { display: flex; justify-content: flex-end; margin-bottom: 18px; }
+    .print-btn { background: #798771; color: #fff; border: none; border-radius: 999px; padding: 10px 22px; font-family: 'Lora', serif; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+    .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid rgba(74, 66, 56, 0.25); padding-bottom: 14px; margin-bottom: 18px; gap: 16px; }
+    .brand { font-family: 'Cormorant Garamond', serif; font-size: 13px; letter-spacing: 0.25em; color: #798771; font-weight: 600; margin: 0; }
+    h1 { font-family: 'Playfair Display', serif; font-size: 28px; margin: 4px 0 0 0; color: #4a4238; }
+    .meta { text-align: right; font-size: 12px; color: rgba(74, 66, 56, 0.75); line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .card { border: 1px solid rgba(74, 66, 56, 0.2); border-radius: 10px; padding: 14px 16px; break-inside: avoid; page-break-inside: avoid; }
+    .card h2 { font-family: 'Playfair Display', serif; font-size: 17px; margin: 0 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid rgba(74, 66, 56, 0.15); color: #4a4238; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; line-height: 1.45; padding: 5px 0; border-bottom: 1px dashed rgba(74, 66, 56, 0.12); }
+    li:last-child { border-bottom: none; }
+    li.checked { text-decoration: line-through; color: rgba(74, 66, 56, 0.45); }
+    .box { width: 15px; height: 15px; min-width: 15px; border: 1.5px solid #4a4238; border-radius: 3px; margin-top: 2px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #798771; }
+    .badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #f3f5f1; border: 1px solid rgba(121, 135, 113, 0.4); color: #5b6954; font-size: 10.5px; font-weight: 700; }
+    .room-tag { font-weight: 700; color: #798771; }
+    .empty-note { font-size: 12px; font-style: italic; color: rgba(74, 66, 56, 0.55); margin: 4px 0; }
+    .freezer-box { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #fdfbf7; border: 1px solid rgba(121, 135, 113, 0.3); font-size: 11.5px; line-height: 1.5; }
+    @media print { body { padding: 0; } .toolbar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar"><button class="print-btn" onclick="window.print()">Print This Checklist</button></div>
+  <div class="header">
+    <div>
+      <p class="brand">HONEYSUCKLE &amp; CO.</p>
+      <h1>${escapeHtml(dayName)}&apos;s Command Center</h1>
+    </div>
+    <div class="meta">
+      <div><strong>${escapeHtml(dateLabel)}</strong></div>
+      <div>${subtitle}</div>
+    </div>
+  </div>
+  <div class="grid">
+    <section class="card">
+      <h2>Today&apos;s Meals &amp; Prep</h2>
+      ${mealsHtml}
+      ${freezerHtml}
+    </section>
+    <section class="card">
+      <h2>Today&apos;s Priorities &amp; Errands</h2>
+      ${renderTaskRows(priorities, false)}
+    </section>
+    <section class="card">
+      <h2>${escapeHtml(dayName)} Weekly Focus Zone</h2>
+      ${renderTaskRows(zoneTasks, true)}
+    </section>
+    <section class="card">
+      <h2>Daily Home Reset</h2>
+      ${renderTaskRows(dailyTasks, true)}
+    </section>
+  </div>
+</body>
+</html>`;
+    }
 
 
     function copyTextSafely(text) {
@@ -4347,7 +4477,48 @@
     }
 
 
+function PriorityQuickAddForm({ members, onAdd }) {
+      const [text, setText] = useState('');
+      const [assignedTo, setAssignedTo] = useState('Everyone');
 
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        const trimmed = text.trim();
+        if (!trimmed) return;
+        onAdd(trimmed, assignedTo);
+        setText('');
+      };
+
+      return (
+        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Add a priority, chore, or errand for today..."
+            className="flex-1 bg-[#fdfbf7] border border-[#4a4238]/20 rounded-full py-2 px-4 font-lora text-sm text-[#4a4238] placeholder:text-[#4a4238]/40 focus:outline-none focus:border-[#798771]"
+          />
+          <select
+            value={assignedTo}
+            onChange={(e) => setAssignedTo(e.target.value)}
+            aria-label="Assign task to household member"
+            className="bg-[#fdfbf7] border border-[#4a4238]/20 rounded-full py-2 px-3.5 font-lora text-xs font-bold text-[#4a4238] focus:outline-none focus:border-[#798771]"
+          >
+            <option value="Everyone">Assign: Everyone</option>
+            {members.map(m => (
+              <option key={m} value={m}>Assign: {m}</option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={!text.trim()}
+            className="inline-flex items-center justify-center gap-1.5 bg-[#798771] text-white px-5 py-2 rounded-full font-lora text-xs font-bold uppercase tracking-wider hover:bg-[#6b7764] transition-colors disabled:opacity-40"
+          >
+            <Plus size={14} /> Add Task
+          </button>
+        </form>
+      );
+    }
 
     function QuickAddForm({ placeholder, buttonLabel, onAdd }) {
 
@@ -9628,12 +9799,15 @@
 
 
       // Command Center (Home) State
-
       const [homeDay, setHomeDay] = useState(getTodayWeekdayName());
-
+      const [lastDailyResetDate, setLastDailyResetDate] = useState(() => getTodayIsoDate());
       const [checkedHomeMeals, setCheckedHomeMeals] = useState({});
-
       const [dailyPriorities, setDailyPriorities] = useState(DEFAULT_PRIORITIES);
+      const [householdMembers, setHouseholdMembers] = useState(DEFAULT_HOUSEHOLD_MEMBERS);
+      const [homeAssigneeFilter, setHomeAssigneeFilter] = useState('All');
+      const [isHomePrintModalOpen, setIsHomePrintModalOpen] = useState(false);
+      const [homePrintMember, setHomePrintMember] = useState('All');
+      const [homePrintNotice, setHomePrintNotice] = useState('');
 
 
 
@@ -9930,13 +10104,31 @@ const [cloudShopProducts, setCloudShopProducts] = useState(null);
 
             if (v2.weeklyPlan && typeof v2.weeklyPlan === 'object') setWeeklyPlan(v2.weeklyPlan);
 
+            if (Array.isArray(v2.householdMembers) && v2.householdMembers.length > 0) {
+              setHouseholdMembers(v2.householdMembers);
+            }
             if (Array.isArray(v2.myRooms)) setMyRooms(v2.myRooms);
 
-            if (Array.isArray(v2.roomTasks)) setRoomTasks(v2.roomTasks);
+            const todayIso = getTodayIsoDate();
+            const isNewCalendarDay = !v2.lastDailyResetDate || v2.lastDailyResetDate !== todayIso;
 
-            if (v2.checkedHomeMeals && typeof v2.checkedHomeMeals === 'object') setCheckedHomeMeals(v2.checkedHomeMeals);
-
-            if (Array.isArray(v2.dailyPriorities)) setDailyPriorities(v2.dailyPriorities);
+            if (isNewCalendarDay) {
+              // Fresh day: automatically clear yesterday's daily checkmarks while keeping weekly/monthly/yearly progress!
+              setCheckedHomeMeals({});
+              setLastDailyResetDate(todayIso);
+              setHomeDay(getTodayWeekdayName());
+              if (Array.isArray(v2.roomTasks)) {
+                setRoomTasks(v2.roomTasks.map(t => (t.tier === 'daily' ? { ...t, done: false } : t)));
+              }
+              if (Array.isArray(v2.dailyPriorities)) {
+                setDailyPriorities(v2.dailyPriorities.map(p => ({ ...p, done: false })));
+              }
+            } else {
+              setLastDailyResetDate(v2.lastDailyResetDate);
+              if (Array.isArray(v2.roomTasks)) setRoomTasks(v2.roomTasks);
+              if (v2.checkedHomeMeals && typeof v2.checkedHomeMeals === 'object') setCheckedHomeMeals(v2.checkedHomeMeals);
+              if (Array.isArray(v2.dailyPriorities)) setDailyPriorities(v2.dailyPriorities);
+            }
 
             if (v2.checkedGroceryKeys && typeof v2.checkedGroceryKeys === 'object') setCheckedGroceryKeys(v2.checkedGroceryKeys);
 
@@ -10738,9 +10930,13 @@ const [cloudShopProducts, setCloudShopProducts] = useState(null);
 
           roomTasks,
 
-          checkedHomeMeals,
+          lastDailyResetDate,
 
-          dailyPriorities,
+       householdMembers,
+
+       checkedHomeMeals,
+
+       dailyPriorities,
 
           checkedGroceryKeys,
 
@@ -10894,9 +11090,13 @@ const [cloudShopProducts, setCloudShopProducts] = useState(null);
 
         roomTasks,
 
-        checkedHomeMeals,
+        lastDailyResetDate,
 
-        dailyPriorities,
+       householdMembers,
+
+       checkedHomeMeals,
+
+       dailyPriorities,
 
         checkedGroceryKeys,
 
@@ -11486,24 +11686,112 @@ const [cloudShopProducts, setCloudShopProducts] = useState(null);
 
 
 
-      const addDailyPriority = (text) => {
+      // Also auto-reset daily checkmarks if the browser tab is left open overnight
+      useEffect(() => {
+        const checkMidnightRollover = () => {
+          const todayIso = getTodayIsoDate();
+          if (lastDailyResetDate !== todayIso) {
+            setLastDailyResetDate(todayIso);
+            setHomeDay(getTodayWeekdayName());
+            setCheckedHomeMeals({});
+            setRoomTasks(prev => prev.map(t => (t.tier === 'daily' ? { ...t, done: false } : t)));
+            setDailyPriorities(prev => prev.map(p => ({ ...p, done: false })));
+          }
+        };
+        const interval = setInterval(checkMidnightRollover, 60000);
+        window.addEventListener('focus', checkMidnightRollover);
+        return () => {
+          clearInterval(interval);
+          window.removeEventListener('focus', checkMidnightRollover);
+        };
+      }, [lastDailyResetDate]);
 
-        setDailyPriorities(prev => [
-
-          ...prev,
-
-          { id: 'dp_' + Math.random().toString(36).substring(2, 9), text, done: false }
-
-        ]);
-
+      const resetTodaysCheckmarks = () => {
+        const todayIso = getTodayIsoDate();
+        setLastDailyResetDate(todayIso);
+        setCheckedHomeMeals({});
+        setRoomTasks(prev => prev.map(t => (t.tier === 'daily' ? { ...t, done: false } : t)));
+        setDailyPriorities(prev => prev.map(p => ({ ...p, done: false })));
       };
 
-
+      const addDailyPriority = (text, assignedTo = 'Everyone') => {
+        setDailyPriorities(prev => [
+          ...prev,
+          { id: 'dp_' + Math.random().toString(36).substring(2, 9), text, done: false, assignedTo }
+        ]);
+      };
 
       const deleteDailyPriority = (id) => {
-
         setDailyPriorities(prev => prev.filter(p => p.id !== id));
+      };
 
+      const assignPriorityMember = (id, nextMember) => {
+        setDailyPriorities(prev =>
+          prev.map(p => (p.id === id ? { ...p, assignedTo: nextMember } : p))
+        );
+      };
+
+      const assignRoomTaskMember = (taskId, nextMember) => {
+        setRoomTasks(prev =>
+          prev.map(t => (t.id === taskId ? { ...t, assignedTo: nextMember } : t))
+        );
+      };
+
+      const addHouseholdMember = (rawName) => {
+        const clean = rawName.trim();
+        if (!clean || clean.toLowerCase() === 'all' || clean.toLowerCase() === 'everyone') return;
+        setHouseholdMembers(prev =>
+          prev.some(m => m.toLowerCase() === clean.toLowerCase()) ? prev : [...prev, clean]
+        );
+      };
+
+      const removeHouseholdMember = (memberName) => {
+        setHouseholdMembers(prev => prev.filter(m => m !== memberName));
+        if (homeAssigneeFilter === memberName) setHomeAssigneeFilter('All');
+      };
+
+      const resetWeeklyMealPlan = () => {
+        if (!window.confirm("Clear all meals from This Week's Table?")) return;
+        const blankWeek = {};
+        WEEKDAY_ORDER.forEach(d => {
+          blankWeek[d] = { breakfast: null, lunch: null, dinner: null };
+        });
+        setWeeklyPlan(blankWeek);
+      };
+
+      const randomizeWeeklyMealPlan = () => {
+        const pickDistinct = (pool, count) => {
+          const shuffled = [...pool].sort(() => Math.random() - 0.5);
+          const result = [];
+          for (let i = 0; i < count; i++) {
+            result.push(shuffled[i % shuffled.length]?.id || null);
+          }
+          return result;
+        };
+
+        const breakfastPool = RECIPE_VAULT.filter(r =>
+          ['Breakfast', 'Drink', 'Snack', 'Functional Nutrition'].includes(r.category)
+        );
+        const lunchPool = RECIPE_VAULT.filter(r =>
+          ['Lunch', 'Snack', 'Drink', 'Functional Nutrition'].includes(r.category)
+        );
+        const dinnerPool = RECIPE_VAULT.filter(r =>
+          ['Beef', 'Chicken', 'Seafood', 'Lamb', 'Game', 'Dinner', 'Functional Nutrition'].includes(r.category)
+        );
+
+        const randomBreakfasts = pickDistinct(breakfastPool, WEEKDAY_ORDER.length);
+        const randomLunches = pickDistinct(lunchPool, WEEKDAY_ORDER.length);
+        const randomDinners = pickDistinct(dinnerPool, WEEKDAY_ORDER.length);
+
+        const nextWeek = {};
+        WEEKDAY_ORDER.forEach((day, idx) => {
+          nextWeek[day] = {
+            breakfast: includeBreakfast ? randomBreakfasts[idx] : (weeklyPlan[day]?.breakfast || null),
+            lunch: includeLunch ? randomLunches[idx] : (weeklyPlan[day]?.lunch || null),
+            dinner: randomDinners[idx]
+          };
+        });
+        setWeeklyPlan(nextWeek);
       };
 
 
@@ -11871,17 +12159,855 @@ const [cloudShopProducts, setCloudShopProducts] = useState(null);
 
       // -----------------------------------------------------------------------
 
-      const renderHomeTab = () => {
-
-        const todayFormatted = new Date().toLocaleDateString('en-US', {
-
+      const getCommandCenterPrintContext = (memberFilter = 'All') => {
+        const dateLabel = new Date().toLocaleDateString('en-US', {
           weekday: 'long',
-
           month: 'long',
-
-          day: 'numeric'
-
+          day: 'numeric',
+          year: 'numeric'
         });
+
+        const dayPlan = weeklyPlan[homeDay] || {};
+        const meals = [];
+        if (includeBreakfast && dayPlan.breakfast) {
+          const r = getRecipe(dayPlan.breakfast);
+          if (r) meals.push({ slot: 'Breakfast', key: `${homeDay}_breakfast`, recipe: r });
+        }
+        if (includeLunch && dayPlan.lunch) {
+          const r = getRecipe(dayPlan.lunch);
+          if (r) meals.push({ slot: 'Lunch', key: `${homeDay}_lunch`, recipe: r });
+        }
+        if (dayPlan.dinner) {
+          const r = getRecipe(dayPlan.dinner);
+          if (r) meals.push({ slot: 'Dinner', key: `${homeDay}_dinner`, recipe: r });
+        }
+
+        const tomorrowName = getTomorrowWeekdayName(homeDay);
+        const tomorrowDinner = weeklyPlan[tomorrowName]?.dinner ? getRecipe(weeklyPlan[tomorrowName].dinner) : null;
+        const tomorrowMeats = tomorrowDinner
+          ? tomorrowDinner.ingredients
+              .filter(ing => categorizeIngredient(ing.name) === 'Meats & Seafood')
+              .map(m => `${formatScaledQty(m.qty * totalMultiplier)} ${m.unit} ${m.name}`)
+          : [];
+
+        const matchesPerson = (t) => {
+          if (!memberFilter || memberFilter === 'All') return true;
+          return (t.assignedTo || 'Everyone') === memberFilter;
+        };
+
+        const zoneTasks = roomTasks
+          .filter(t => t.tier === 'weekly' && t.weeklyDay === homeDay)
+          .filter(matchesPerson);
+        const dailyTasks = roomTasks
+          .filter(t => t.tier === 'daily')
+          .filter(matchesPerson);
+        const priorities = dailyPriorities.filter(matchesPerson);
+
+        return {
+          dayName: homeDay,
+          dateLabel,
+          filterMember: memberFilter,
+          meals,
+          tomorrowName,
+          tomorrowDinner,
+          tomorrowMeats,
+          zoneTasks,
+          dailyTasks,
+          priorities
+        };
+      };
+
+      const openHomePrintModal = () => {
+        setHomePrintMember(homeAssigneeFilter);
+        setHomePrintNotice('');
+        setIsHomePrintModalOpen(true);
+      };
+
+      const triggerHomeBrowserPrint = () => {
+        const ctx = getCommandCenterPrintContext(homePrintMember);
+        const htmlDoc = buildPrintableCommandCenterHtml(ctx);
+        try {
+          const win = window.open('', '_blank', 'width=920,height=720');
+          if (win) {
+            win.document.open();
+            win.document.write(htmlDoc);
+            win.document.close();
+            win.focus();
+            setTimeout(() => {
+              try { win.print(); } catch (_e) {}
+            }, 350);
+            setHomePrintNotice('Printable checklist opened in a new window.');
+            return;
+          }
+        } catch (_e) {}
+        setHomePrintNotice('Popup blocked — click "Download Printable Sheet" below to open and print cleanly.');
+      };
+
+      const downloadHomePrintableSheet = () => {
+        const ctx = getCommandCenterPrintContext(homePrintMember);
+        const htmlDoc = buildPrintableCommandCenterHtml(ctx);
+        const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Honeysuckle-${homeDay}-Checklist.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setHomePrintNotice(`Downloaded Honeysuckle-${homeDay}-Checklist.html — open it in your browser to print.`);
+      };
+
+      const renderHomePrintModal = () => {
+        if (!isHomePrintModalOpen) return null;
+        const ctx = getCommandCenterPrintContext(homePrintMember);
+
+        return (
+          <div className="fixed inset-0 bg-[#4a4238]/60 z-50 flex items-center justify-center p-4 no-print print:hidden">
+            <div className="bg-[#fdfbf7] w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col border border-[#4a4238]/15">
+              <div className="p-5 md:p-6 bg-white border-b border-[#4a4238]/10 space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-lora font-bold text-[#798771] uppercase tracking-widest block">
+                      Fridge &amp; Clipboard Ready
+                    </span>
+                    <h2 className="font-playfair text-2xl md:text-3xl text-[#4a4238]">
+                      Print {homeDay}&apos;s Command Center Checklist
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsHomePrintModalOpen(false)}
+                    className="p-2 hover:bg-[#4a4238]/5 rounded-full text-[#4a4238]"
+                  >
+                    <XIcon size={22} />
+                  </button>
+                </div>
+
+                {/* Print for Whole Household or Specific Family Member */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-lora text-xs font-bold uppercase tracking-wider text-[#4a4238]/60 mr-1">
+                    Print For:
+                  </span>
+                  {['All', ...householdMembers].map(m => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setHomePrintMember(m)}
+                      className={`px-3.5 py-1.5 rounded-full font-lora text-xs font-bold border transition-colors ${
+                        homePrintMember === m
+                          ? 'bg-[#4a4238] text-white border-[#4a4238]'
+                          : 'bg-[#fdfbf7] text-[#4a4238] border-[#4a4238]/20 hover:border-[#798771]'
+                      }`}
+                    >
+                      {m === 'All' ? 'Whole Household' : m}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={triggerHomeBrowserPrint}
+                    className="inline-flex items-center gap-2 bg-[#798771] text-white px-5 py-2.5 rounded-full font-lora text-xs font-bold uppercase tracking-wider hover:bg-[#6b7764] transition-colors"
+                  >
+                    <Printer size={15} /> Print Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={downloadHomePrintableSheet}
+                    className="inline-flex items-center gap-2 bg-white text-[#4a4238] border border-[#4a4238]/25 px-4 py-2.5 rounded-full font-lora text-xs font-bold uppercase tracking-wider hover:border-[#798771] hover:text-[#798771] transition-colors"
+                  >
+                    <Download size={15} /> Download Printable Sheet
+                  </button>
+                </div>
+
+                {homePrintNotice && (
+                  <p className="font-lora text-xs text-[#798771] bg-[#798771]/10 border border-[#798771]/20 rounded-xl px-4 py-2.5">
+                    {homePrintNotice}
+                  </p>
+                )}
+              </div>
+
+              {/* Live Paper Preview */}
+              <div className="overflow-y-auto p-5 md:p-8 bg-[#f4f0e8]">
+                <div className="bg-white max-w-3xl mx-auto p-6 md:p-10 rounded-xl shadow-md border border-[#4a4238]/15 text-[#4a4238] font-lora space-y-6">
+                  <div className="border-b-2 border-[#4a4238]/25 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div>
+                      <p className="font-cormorant text-xs uppercase tracking-[0.25em] text-[#798771] font-bold">
+                        HONEYSUCKLE &amp; CO.
+                      </p>
+                      <h3 className="font-playfair text-3xl text-[#4a4238] mt-1">
+                        {homeDay}&apos;s Command Center
+                      </h3>
+                    </div>
+                    <div className="sm:text-right text-xs text-[#4a4238]/75">
+                      <p className="font-bold">{ctx.dateLabel}</p>
+                      <p>{homePrintMember === 'All' ? 'Whole-Household Checklist' : `Checklist for ${homePrintMember}`}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="border border-[#4a4238]/15 rounded-xl p-4 space-y-2">
+                      <h4 className="font-playfair text-lg font-bold border-b border-[#4a4238]/10 pb-1.5">Today&apos;s Meals &amp; Prep</h4>
+                      {ctx.meals.length === 0 ? (
+                        <p className="text-xs italic text-[#4a4238]/55">No meals scheduled.</p>
+                      ) : (
+                        <ul className="space-y-1.5 text-xs">
+                          {ctx.meals.map(m => (
+                            <li key={m.key} className="flex items-start gap-2">
+                              <span className="inline-block w-3.5 h-3.5 mt-0.5 border border-[#4a4238] rounded-sm shrink-0" />
+                              <span><strong>{m.slot}:</strong> {m.recipe.name}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {ctx.tomorrowDinner && (
+                        <div className="mt-2 p-2.5 rounded-lg bg-[#fdfbf7] border border-[#798771]/25 text-[11px]">
+                          <strong>Tomorrow ({ctx.tomorrowName}):</strong> {ctx.tomorrowDinner.name}
+                          {ctx.tomorrowMeats.length > 0 && (
+                            <div className="mt-1 text-[#798771] font-bold">
+                              Pull from freezer tonight: {ctx.tomorrowMeats.join(', ')}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="border border-[#4a4238]/15 rounded-xl p-4 space-y-2">
+                      <h4 className="font-playfair text-lg font-bold border-b border-[#4a4238]/10 pb-1.5">Today&apos;s Priorities</h4>
+                      {ctx.priorities.length === 0 ? (
+                        <p className="text-xs italic text-[#4a4238]/55">No priorities listed.</p>
+                      ) : (
+                        <ul className="space-y-1.5 text-xs">
+                          {ctx.priorities.map(p => (
+                            <li key={p.id} className="flex items-start gap-2">
+                              <span className="inline-block w-3.5 h-3.5 mt-0.5 border border-[#4a4238] rounded-sm shrink-0" />
+                              <span>
+                                {p.text}
+                                {p.assignedTo && p.assignedTo !== 'Everyone' && (
+                                  <span className="ml-1.5 px-2 py-0.5 rounded-full bg-[#798771]/15 text-[#798771] text-[10px] font-bold">
+                                    {p.assignedTo}
+                                  </span>
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="border border-[#4a4238]/15 rounded-xl p-4 space-y-2">
+                      <h4 className="font-playfair text-lg font-bold border-b border-[#4a4238]/10 pb-1.5">{homeDay} Focus Zone</h4>
+                      {ctx.zoneTasks.length === 0 ? (
+                        <p className="text-xs italic text-[#4a4238]/55">No zone tasks scheduled.</p>
+                      ) : (
+                        <ul className="space-y-1.5 text-xs">
+                          {ctx.zoneTasks.map(t => (
+                            <li key={t.id} className="flex items-start gap-2">
+                              <span className="inline-block w-3.5 h-3.5 mt-0.5 border border-[#4a4238] rounded-sm shrink-0" />
+                              <span>
+                                <strong className="text-[#798771]">{t.roomName}:</strong> {t.text}
+                                {t.assignedTo && t.assignedTo !== 'Everyone' && (
+                                  <span className="ml-1.5 px-2 py-0.5 rounded-full bg-[#798771]/15 text-[#798771] text-[10px] font-bold">
+                                    {t.assignedTo}
+                                  </span>
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <div className="border border-[#4a4238]/15 rounded-xl p-4 space-y-2">
+                      <h4 className="font-playfair text-lg font-bold border-b border-[#4a4238]/10 pb-1.5">Daily Home Reset</h4>
+                      {ctx.dailyTasks.length === 0 ? (
+                        <p className="text-xs italic text-[#4a4238]/55">No daily reset tasks listed.</p>
+                      ) : (
+                        <ul className="space-y-1.5 text-xs">
+                          {ctx.dailyTasks.map(t => (
+                            <li key={t.id} className="flex items-start gap-2">
+                              <span className="inline-block w-3.5 h-3.5 mt-0.5 border border-[#4a4238] rounded-sm shrink-0" />
+                              <span>
+                                <strong className="text-[#798771]">{t.roomName}:</strong> {t.text}
+                                {t.assignedTo && t.assignedTo !== 'Everyone' && (
+                                  <span className="ml-1.5 px-2 py-0.5 rounded-full bg-[#798771]/15 text-[#798771] text-[10px] font-bold">
+                                    {t.assignedTo}
+                                  </span>
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const renderHomeTab = () => {
+        const todayFormatted = new Date().toLocaleDateString('en-US', {
+          weekday: 'long',
+          month: 'long',
+          day: 'numeric'
+        });
+
+        const dayPlan = weeklyPlan[homeDay] || {};
+        const todaysMeals = [];
+        if (includeBreakfast && dayPlan.breakfast) {
+          const r = getRecipe(dayPlan.breakfast);
+          if (r) todaysMeals.push({ slot: 'Breakfast', key: `${homeDay}_breakfast`, recipe: r });
+        }
+        if (includeLunch && dayPlan.lunch) {
+          const r = getRecipe(dayPlan.lunch);
+          if (r) todaysMeals.push({ slot: 'Lunch', key: `${homeDay}_lunch`, recipe: r });
+        }
+        if (dayPlan.dinner) {
+          const r = getRecipe(dayPlan.dinner);
+          if (r) todaysMeals.push({ slot: 'Dinner', key: `${homeDay}_dinner`, recipe: r });
+        }
+
+        const tomorrowName = getTomorrowWeekdayName(homeDay);
+        const tomorrowPlan = weeklyPlan[tomorrowName] || {};
+        const tomorrowDinner = tomorrowPlan.dinner ? getRecipe(tomorrowPlan.dinner) : null;
+        const tomorrowMeats = tomorrowDinner
+          ? tomorrowDinner.ingredients.filter(ing => categorizeIngredient(ing.name) === 'Meats & Seafood')
+          : [];
+        const thawReminderKey = `${homeDay}_thaw_reminder`;
+        const isThawDone = !!checkedHomeMeals[thawReminderKey];
+
+        const matchesPersonFilter = (item) => {
+          if (homeAssigneeFilter === 'All') return true;
+          return (item.assignedTo || 'Everyone') === homeAssigneeFilter;
+        };
+
+        const dailyResetTasks = roomTasks.filter(t => t.tier === 'daily' && matchesPersonFilter(t));
+        const dailyByRoom = dailyResetTasks.reduce((acc, t) => {
+          if (!acc[t.roomName]) acc[t.roomName] = [];
+          acc[t.roomName].push(t);
+          return acc;
+        }, {});
+
+        const weeklyZoneTasks = roomTasks.filter(
+          t => t.tier === 'weekly' && t.weeklyDay === homeDay && matchesPersonFilter(t)
+        );
+        const weeklyZoneRooms = Array.from(new Set(weeklyZoneTasks.map(t => t.roomName)));
+        const filteredPriorities = dailyPriorities.filter(matchesPersonFilter);
+
+        const mealsDone = todaysMeals.filter(m => checkedHomeMeals[m.key]).length;
+        const dailyDone = dailyResetTasks.filter(t => t.done).length;
+        const zoneDone = weeklyZoneTasks.filter(t => t.done).length;
+        const prioritiesDone = filteredPriorities.filter(p => p.done).length;
+
+        const hasActiveWellness = !!(wellnessEnrollment && wellnessEnrollment.status === 'active');
+        const wellnessTasksToday = hasActiveWellness && wellnessEnrollment.agreement_signed
+          ? getCumulativeWellnessTasks(wellnessEnrollment)
+          : [];
+        const wellnessCheckedToday = hasActiveWellness ? getNormalizedCheckedToday(wellnessEnrollment) : [];
+        const wellnessDoneToday = wellnessTasksToday.filter(t => wellnessCheckedToday.includes(t.id)).length;
+
+        const totalTodayItems = todaysMeals.length + dailyResetTasks.length + weeklyZoneTasks.length + filteredPriorities.length + wellnessTasksToday.length;
+        const completedTodayItems = mealsDone + dailyDone + zoneDone + prioritiesDone + wellnessDoneToday;
+        const progressPct = totalTodayItems > 0 ? Math.round((completedTodayItems / totalTodayItems) * 100) : 0;
+
+        const totalGroceryCount = groceryData.flatItems.length;
+        const checkedGroceryCount = groceryData.flatItems.filter(i => checkedGroceryKeys[i.key]).length;
+        const remainingGroceryCount = Math.max(0, totalGroceryCount - checkedGroceryCount);
+
+        const renderAssigneeDropdown = (currentAssignee, onChangeMember) => (
+          <select
+            value={currentAssignee || 'Everyone'}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              e.stopPropagation();
+              onChangeMember(e.target.value);
+            }}
+            aria-label="Assign task to family member"
+            className="shrink-0 bg-white border border-[#4a4238]/15 rounded-full px-2.5 py-0.5 font-lora text-[11px] font-bold text-[#798771] hover:border-[#798771] focus:outline-none cursor-pointer"
+          >
+            <option value="Everyone">Everyone</option>
+            {householdMembers.map(m => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+        );
+
+        return (
+          <div className="space-y-10">
+            {/* Welcome & Progress Command Banner */}
+            <div className="bg-white border border-[#4a4238]/10 rounded-2xl p-6 md:p-8 shadow-sm space-y-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div>
+                  <span className="text-xs font-lora font-bold text-[#798771] uppercase tracking-[0.2em] flex items-center gap-2 mb-2">
+                    <Sun size={15} /> {todayFormatted}
+                  </span>
+                  <h2 className="font-playfair text-3xl md:text-4xl italic text-[#4a4238] mb-2">
+                    Today&apos;s Command Center
+                  </h2>
+                  <p className="font-lora text-sm md:text-base text-[#4a4238]/70 max-w-xl">
+                    Checkmarks reset fresh each morning. Assign tasks to kids or family members below and print a physical checklist for the fridge.
+                  </p>
+                </div>
+
+                <div className="bg-[#fdfbf7] border border-[#4a4238]/10 rounded-xl p-5 min-w-[250px] space-y-3">
+                  <div className="flex items-center justify-between font-lora text-sm">
+                    <span className="text-[#4a4238]/70 font-medium">Daily Rhythm Progress</span>
+                    <span className="font-bold text-[#798771]">{progressPct}%</span>
+                  </div>
+                  <div className="w-full h-2 bg-[#4a4238]/10 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#798771] rounded-full transition-all duration-500"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                  <p className="font-lora text-xs text-[#4a4238]/60">
+                    {completedTodayItems} of {totalTodayItems} tasks completed for {homeDay}
+                  </p>
+                </div>
+              </div>
+
+              {/* Day Switcher & Action Buttons */}
+              <div className="pt-5 border-t border-[#4a4238]/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-lora text-xs uppercase tracking-wider font-bold text-[#4a4238]/50 mr-2">
+                    Viewing Day:
+                  </span>
+                  {WEEKDAY_ORDER.map(day => (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => setHomeDay(day)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-lora font-bold transition-colors border ${
+                        homeDay === day
+                          ? 'bg-[#798771] text-white border-[#798771]'
+                          : 'bg-[#fdfbf7] text-[#4a4238]/70 border-[#4a4238]/15 hover:border-[#798771]'
+                      }`}
+                    >
+                      {day.slice(0, 3)}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={openHomePrintModal}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#4a4238] text-white font-lora text-xs font-bold uppercase tracking-wider hover:bg-[#3a332b] transition-colors"
+                  >
+                    <Printer size={14} /> Print Today&apos;s Checklist
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetTodaysCheckmarks}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#fdfbf7] text-[#4a4238]/80 border border-[#4a4238]/20 font-lora text-xs font-bold uppercase tracking-wider hover:border-[#798771] hover:text-[#4a4238] transition-colors"
+                  >
+                    <RotateCcw size={13} /> Reset Today&apos;s Checks
+                  </button>
+                  <button
+                    type="button"
+                    onClick={jumpToGroceryList}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#798771]/10 text-[#798771] border border-[#798771]/25 font-lora text-xs font-bold uppercase tracking-wider hover:bg-[#798771] hover:text-white transition-colors"
+                  >
+                    <ShoppingCart size={14} /> Grocery List ({remainingGroceryCount} left)
+                  </button>
+                </div>
+              </div>
+
+              {/* Household Members Roster & Filter Bar */}
+              <div className="pt-4 border-t border-[#4a4238]/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-lora text-xs uppercase tracking-wider font-bold text-[#798771] flex items-center gap-1.5 mr-1">
+                    <Users size={14} /> Filter by Person:
+                  </span>
+                  {['All', ...householdMembers].map(member => (
+                    <div key={member} className="inline-flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => setHomeAssigneeFilter(member)}
+                        className={`px-3 py-1 rounded-full text-xs font-lora font-bold border transition-colors ${
+                          homeAssigneeFilter === member
+                            ? 'bg-[#798771] text-white border-[#798771]'
+                            : 'bg-[#fdfbf7] text-[#4a4238]/75 border-[#4a4238]/15 hover:border-[#798771]'
+                        }`}
+                      >
+                        {member === 'All' ? 'All Household' : member}
+                      </button>
+                      {!['All', 'Mom', 'Dad', 'Kids'].includes(member) && (
+                        <button
+                          type="button"
+                          onClick={() => removeHouseholdMember(member)}
+                          className="ml-1 text-[#4a4238]/40 hover:text-red-700"
+                          title={`Remove ${member}`}
+                        >
+                          <XIcon size={12} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="w-full md:w-auto md:min-w-[290px]">
+                  <QuickAddForm
+                    placeholder="Add kid or family member name..."
+                    buttonLabel="Add Person"
+                    onAdd={addHouseholdMember}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Enrolled Wellness Hub Command Center Card */}
+            {hasActiveWellness && (
+              <div className="bg-white border-2 border-[#798771]/45 rounded-2xl p-6 shadow-sm space-y-5">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#4a4238]/10 pb-4">
+                  <div>
+                    <span className="text-xs font-lora font-bold text-[#798771] uppercase tracking-widest flex items-center gap-1.5 mb-1">
+                      <Heart size={14} /> Wellness Hub • Step {wellnessEnrollment.active_step || 1} of 12
+                    </span>
+                    <h3 className="font-playfair text-2xl text-[#4a4238]">
+                      Today&apos;s Wellness Protocol
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {wellnessEnrollment.agreement_signed && (
+                      <span className="text-xs font-lora font-bold text-[#798771] bg-[#798771]/10 px-3 py-1 rounded-full">
+                        {wellnessDoneToday}/{wellnessTasksToday.length} Complete • Day {wellnessEnrollment.days_completed || 0}/{wellnessEnrollment.required_days || 14}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('wellness')}
+                      className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full bg-[#fdfbf7] border border-[#4a4238]/15 font-lora text-xs font-bold text-[#4a4238] hover:border-[#798771] hover:text-[#798771] transition-colors"
+                    >
+                      Open Wellness Hub <ArrowRight size={13} />
+                    </button>
+                  </div>
+                </div>
+
+                {!wellnessEnrollment.agreement_signed ? (
+                  <div className="bg-[#fdfbf7] border border-[#798771]/25 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <p className="font-lora text-sm text-[#4a4238]/85">
+                      Welcome to Wellness Hub! Complete your quick Wellness Scope &amp; Privacy Acknowledgment to unlock your daily habits right here.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('wellness')}
+                      className="shrink-0 bg-[#798771] text-white px-5 py-2.5 rounded-full font-lora text-xs font-bold uppercase tracking-wider hover:bg-[#6b7764]"
+                    >
+                      Complete Setup
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {wellnessTasksToday.map(task => {
+                        const isDone = wellnessCheckedToday.includes(task.id);
+                        const slots = { ...DEFAULT_WELLNESS_MEAL_SLOTS, ...(wellnessEnrollment.meal_slots || {}) };
+                        const displayTxt = (wellnessEnrollment.easy_mode_today ? task.floor : task.normal)
+                          .replace('[SMOOTHIE]', slots.smoothie)
+                          .replace('[MEAT_MEAL_1]', slots.meatMeal1)
+                          .replace('[PROTEIN_SNACK]', slots.proteinSnack)
+                          .replace('[MEAT_MEAL_2]', slots.meatMeal2)
+                          .replace('[ESTROGEN_SNACK]', slots.estrogenSnack);
+                        return (
+                          <button
+                            key={task.id}
+                            type="button"
+                            onClick={() => {
+                              const next = isDone
+                                ? wellnessCheckedToday.filter(id => id !== task.id)
+                                : [...wellnessCheckedToday, task.id];
+                              patchMyWellnessEnrollment({ checked_today: next, checked_date: getTodayIsoDate() });
+                            }}
+                            className={`text-left p-3.5 rounded-xl border flex items-start gap-3 transition-colors ${
+                              isDone ? 'bg-[#798771]/10 border-[#798771]/35' : 'bg-[#fdfbf7] border-[#4a4238]/10 hover:border-[#798771]/50'
+                            }`}
+                          >
+                            <CheckCircle size={18} className={`mt-0.5 shrink-0 ${isDone ? 'text-[#798771]' : 'text-[#4a4238]/25'}`} />
+                            <span className={`font-lora text-xs leading-relaxed ${isDone ? 'line-through text-[#4a4238]/45' : 'text-[#4a4238]'}`}>
+                              {displayTxt}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#4a4238]/10">
+                      <button
+                        type="button"
+                        onClick={() => patchMyWellnessEnrollment({ easy_mode_today: !wellnessEnrollment.easy_mode_today })}
+                        className="font-lora text-xs font-bold text-[#4a4238]/70 hover:text-[#798771]"
+                      >
+                        {wellnessEnrollment.easy_mode_today ? '60s Low-Energy Floor: ON (Tap to switch back)' : 'Overwhelmed today? Switch to 60s Floor'}
+                      </button>
+                      {(Number(wellnessEnrollment.active_step) || 1) >= 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setWellnessWodOpen(true)}
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#798771] text-white font-lora text-xs font-bold hover:bg-[#6b7764]"
+                        >
+                          <Play size={12} /> Start 20-Min Movement
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* Category 1: Daily Meal Plan + Next-Day Freezer Reminder */}
+              <div className="bg-white border border-[#4a4238]/10 rounded-2xl p-6 shadow-sm flex flex-col">
+                <div className="flex items-start justify-between gap-4 border-b border-[#4a4238]/10 pb-4 mb-5">
+                  <div>
+                    <span className="text-xs font-lora font-bold text-[#798771] uppercase tracking-widest block mb-1">Category 1 • Kitchen &amp; Table</span>
+                    <h3 className="font-playfair text-2xl text-[#4a4238] flex items-center gap-2">
+                      <Utensils size={20} className="text-[#798771]" /> {homeDay}&apos;s Daily Meal Plan
+                    </h3>
+                  </div>
+                  <span className="text-xs font-lora font-bold text-[#4a4238]/60 bg-[#fdfbf7] px-3 py-1 rounded-full border border-[#4a4238]/10">
+                    {mealsDone}/{todaysMeals.length}
+                  </span>
+                </div>
+
+                {todaysMeals.length === 0 ? (
+                  <div className="bg-[#fdfbf7] border border-dashed border-[#4a4238]/20 rounded-xl p-6 text-center space-y-3">
+                    <p className="font-lora text-sm text-[#4a4238]/70">No meals are assigned to {homeDay} yet.</p>
+                    <button type="button" onClick={() => setActiveTab('kitchen')} className="inline-flex items-center gap-1.5 text-xs font-lora font-bold uppercase tracking-wider text-[#798771] hover:underline">
+                      Plan {homeDay}&apos;s Menu <ArrowRight size={13} />
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="space-y-3 flex-1">
+                    {todaysMeals.map(meal => {
+                      const isDone = !!checkedHomeMeals[meal.key];
+                      return (
+                        <li key={meal.key} className="bg-[#fdfbf7] border border-[#4a4238]/10 rounded-xl p-4 flex items-start justify-between gap-3">
+                          <button type="button" onClick={() => toggleHomeMeal(meal.key)} className="flex items-start gap-3 text-left flex-1 group">
+                            <CheckCircle size={19} className={`mt-0.5 shrink-0 transition-colors ${isDone ? 'text-[#798771]' : 'text-[#4a4238]/25 group-hover:text-[#798771]/70'}`} />
+                            <div>
+                              <span className="text-[11px] font-lora font-bold uppercase tracking-wider text-[#798771] block">
+                                {meal.slot} • Prep {meal.recipe.prepTime} • Cook {meal.recipe.cookTime}
+                              </span>
+                              <span className={`font-playfair text-lg leading-snug block ${isDone ? 'line-through text-[#4a4238]/40' : 'text-[#4a4238]'}`}>
+                                {meal.recipe.name}
+                              </span>
+                              <span className="font-lora text-xs text-[#4a4238]/55">
+                                Scaled for {totalMultiplier.toFixed(1)} adult portions
+                              </span>
+                            </div>
+                          </button>
+                          <button type="button" onClick={() => setSelectedRecipe(meal.recipe)} className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-[#798771]/30 text-[#798771] font-lora text-xs font-bold hover:bg-[#798771] hover:text-white transition-colors">
+                            Recipe
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {/* Next-Day Meal & Freezer Thaw Notification */}
+                <div className="mt-5 bg-[#798771]/10 border border-[#798771]/25 rounded-xl p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] font-lora font-bold uppercase tracking-widest text-[#798771] block">
+                        Tomorrow&apos;s Dinner &amp; Freezer Reminder ({tomorrowName})
+                      </span>
+                      <p className="font-playfair text-base text-[#4a4238] font-medium mt-0.5">
+                        {tomorrowDinner ? tomorrowDinner.name : `No dinner planned for ${tomorrowName} yet.`}
+                      </p>
+                    </div>
+                    {tomorrowDinner && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRecipe(tomorrowDinner)}
+                        className="shrink-0 font-lora text-xs font-bold text-[#798771] hover:underline"
+                      >
+                        Preview
+                      </button>
+                    )}
+                  </div>
+
+                  {tomorrowDinner && tomorrowMeats.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => toggleHomeMeal(thawReminderKey)}
+                      className="w-full text-left flex items-start gap-2.5 bg-white/80 border border-[#798771]/20 rounded-lg px-3 py-2 group"
+                    >
+                      <CheckCircle
+                        size={16}
+                        className={`mt-0.5 shrink-0 transition-colors ${
+                          isThawDone ? 'text-[#798771]' : 'text-[#4a4238]/30 group-hover:text-[#798771]'
+                        }`}
+                      />
+                      <span className={`font-lora text-xs leading-relaxed ${isThawDone ? 'line-through text-[#4a4238]/45' : 'text-[#4a4238]/90'}`}>
+                        <strong>Pull from freezer tonight:</strong>{' '}
+                        {tomorrowMeats
+                          .map(m => `${formatScaledQty(m.qty * totalMultiplier)} ${m.unit} ${m.name}`)
+                          .join(', ')}
+                      </span>
+                    </button>
+                  )}
+
+                  {tomorrowDinner && tomorrowMeats.length === 0 && (
+                    <p className="font-lora text-xs text-[#4a4238]/70 italic">
+                      No frozen meat needed for tomorrow&apos;s dinner—just check pantry staples ahead of time.
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-[#4a4238]/10 flex items-center justify-between gap-3">
+                  <button type="button" onClick={() => setActiveTab('kitchen')} className="font-lora text-xs font-bold text-[#4a4238]/65 hover:text-[#798771] transition-colors">
+                    Edit Weekly Menu
+                  </button>
+                  <button type="button" onClick={jumpToGroceryList} className="shrink-0 font-lora text-xs font-bold text-[#798771] hover:underline flex items-center gap-1">
+                    Open Grocery List <ArrowRight size={13} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Category 2: Weekly Focus Zone (With Member Assignment) */}
+              <div className="bg-white border border-[#4a4238]/10 rounded-2xl p-6 shadow-sm flex flex-col">
+                <div className="flex items-start justify-between gap-4 border-b border-[#4a4238]/10 pb-4 mb-5">
+                  <div>
+                    <span className="text-xs font-lora font-bold text-[#798771] uppercase tracking-widest block mb-1">Category 2 • Weekly Focus Zone</span>
+                    <h3 className="font-playfair text-2xl text-[#4a4238] flex items-center gap-2">
+                      <Sparkles size={20} className="text-[#798771]" />
+                      {weeklyZoneRooms.length > 0 ? weeklyZoneRooms.join(' & ') : `${homeDay} Rest & Margin`}
+                    </h3>
+                  </div>
+                  <span className="text-xs font-lora font-bold text-[#4a4238]/60 bg-[#fdfbf7] px-3 py-1 rounded-full border border-[#4a4238]/10">
+                    {zoneDone}/{weeklyZoneTasks.length}
+                  </span>
+                </div>
+
+                {weeklyZoneTasks.length === 0 ? (
+                  <div className="bg-[#fdfbf7] border border-dashed border-[#4a4238]/20 rounded-xl p-6 text-center flex-1 flex flex-col items-center justify-center space-y-2">
+                    <p className="font-playfair text-lg text-[#4a4238]">
+                      {homeAssigneeFilter !== 'All'
+                        ? `No ${homeDay} zone tasks assigned to ${homeAssigneeFilter}.`
+                        : `No heavy cleaning zone scheduled for ${homeDay}.`}
+                    </p>
+                    <p className="font-lora text-sm text-[#4a4238]/65 max-w-sm">Enjoy the open margin for rest, hospitality, or meal prep.</p>
+                  </div>
+                ) : (
+                  <ul className="space-y-3 flex-1">
+                    {weeklyZoneTasks.map(task => (
+                      <li key={task.id} className="bg-[#fdfbf7] border border-[#4a4238]/10 rounded-xl p-3.5 flex items-start justify-between gap-2.5">
+                        <button type="button" onClick={() => toggleRoomTask(task.id)} className="flex-1 text-left flex items-start gap-3 group">
+                          <CheckCircle size={18} className={`mt-0.5 shrink-0 transition-colors ${task.done ? 'text-[#798771]' : 'text-[#4a4238]/25 group-hover:text-[#798771]/70'}`} />
+                          <div>
+                            <span className="text-[11px] font-lora font-bold uppercase tracking-wider text-[#798771] block">{task.roomName}</span>
+                            <span className={`font-lora text-sm leading-relaxed ${task.done ? 'line-through text-[#4a4238]/40' : 'text-[#4a4238]/90'}`}>{task.text}</span>
+                          </div>
+                        </button>
+                        {renderAssigneeDropdown(task.assignedTo, (member) => assignRoomTaskMember(task.id, member))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <div className="mt-5 pt-4 border-t border-[#4a4238]/10 flex justify-end">
+                  <button type="button" onClick={() => { setActiveTaskTier('weekly'); setActiveTab('room'); }} className="font-lora text-xs font-bold text-[#798771] hover:underline flex items-center gap-1">
+                    Manage Rooms &amp; Zones <ArrowRight size={13} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Category 3: Daily Home Reset (With Member Assignment) */}
+              <div className="bg-white border border-[#4a4238]/10 rounded-2xl p-6 shadow-sm flex flex-col">
+                <div className="flex items-start justify-between gap-4 border-b border-[#4a4238]/10 pb-4 mb-5">
+                  <div>
+                    <span className="text-xs font-lora font-bold text-[#798771] uppercase tracking-widest block mb-1">Category 3 • Daily Home Reset</span>
+                    <h3 className="font-playfair text-2xl text-[#4a4238] flex items-center gap-2">
+                      <HomeIcon size={20} className="text-[#798771]" /> Room-by-Room Essentials
+                    </h3>
+                  </div>
+                  <span className="text-xs font-lora font-bold text-[#4a4238]/60 bg-[#fdfbf7] px-3 py-1 rounded-full border border-[#4a4238]/10">
+                    {dailyDone}/{dailyResetTasks.length}
+                  </span>
+                </div>
+
+                {Object.keys(dailyByRoom).length === 0 ? (
+                  <div className="bg-[#fdfbf7] border border-dashed border-[#4a4238]/20 rounded-xl p-6 text-center flex-1 flex items-center justify-center font-lora text-sm text-[#4a4238]/65">
+                    No daily reset tasks assigned to {homeAssigneeFilter} yet.
+                  </div>
+                ) : (
+                  <div className="space-y-5 max-h-[420px] overflow-y-auto pr-1 flex-1">
+                    {Object.entries(dailyByRoom).map(([roomName, tasks]) => (
+                      <div key={roomName} className="space-y-2">
+                        <h4 className="font-lora text-xs font-bold uppercase tracking-widest text-[#798771] border-b border-[#4a4238]/10 pb-1">{roomName}</h4>
+                        <ul className="space-y-2">
+                          {tasks.map(task => (
+                            <li key={task.id} className="flex items-start justify-between gap-2 py-1">
+                              <button type="button" onClick={() => toggleRoomTask(task.id)} className="flex-1 text-left flex items-start gap-3 group">
+                                <CheckCircle size={17} className={`mt-0.5 shrink-0 transition-colors ${task.done ? 'text-[#798771]' : 'text-[#4a4238]/25 group-hover:text-[#798771]/70'}`} />
+                                <span className={`font-lora text-sm leading-relaxed ${task.done ? 'line-through text-[#4a4238]/40' : 'text-[#4a4238]/90'}`}>{task.text}</span>
+                              </button>
+                              {renderAssigneeDropdown(task.assignedTo, (member) => assignRoomTaskMember(task.id, member))}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-5 pt-4 border-t border-[#4a4238]/10 flex justify-end">
+                  <button type="button" onClick={() => { setActiveTaskTier('daily'); setActiveTab('room'); }} className="font-lora text-xs font-bold text-[#798771] hover:underline flex items-center gap-1">
+                    Open Full Room Auto-Pilot <ArrowRight size={13} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Category 4: Personal Priorities & Family Chores (With Member Assignment) */}
+              <div className="bg-white border border-[#4a4238]/10 rounded-2xl p-6 shadow-sm flex flex-col">
+                <div className="flex items-start justify-between gap-4 border-b border-[#4a4238]/10 pb-4 mb-5">
+                  <div>
+                    <span className="text-xs font-lora font-bold text-[#798771] uppercase tracking-widest block mb-1">Category 4 • Priorities &amp; Family Chores</span>
+                    <h3 className="font-playfair text-2xl text-[#4a4238] flex items-center gap-2">
+                      <ListTodo size={20} className="text-[#798771]" /> Today&apos;s Priorities
+                    </h3>
+                  </div>
+                  <span className="text-xs font-lora font-bold text-[#4a4238]/60 bg-[#fdfbf7] px-3 py-1 rounded-full border border-[#4a4238]/10">
+                    {prioritiesDone}/{filteredPriorities.length}
+                  </span>
+                </div>
+
+                <ul className="space-y-3 flex-1 mb-5">
+                  {filteredPriorities.length === 0 ? (
+                    <li className="bg-[#fdfbf7] border border-dashed border-[#4a4238]/20 rounded-xl p-5 text-center font-lora text-sm text-[#4a4238]/60">
+                      Add priorities or assign kid chores for today below.
+                    </li>
+                  ) : (
+                    filteredPriorities.map(item => (
+                      <li key={item.id} className="bg-[#fdfbf7] border border-[#4a4238]/10 rounded-xl px-4 py-3 flex items-center justify-between gap-2.5">
+                        <button type="button" onClick={() => toggleDailyPriority(item.id)} className="flex items-start gap-3 text-left flex-1 group">
+                          <CheckCircle size={18} className={`mt-0.5 shrink-0 transition-colors ${item.done ? 'text-[#798771]' : 'text-[#4a4238]/25 group-hover:text-[#798771]/70'}`} />
+                          <span className={`font-lora text-sm leading-relaxed ${item.done ? 'line-through text-[#4a4238]/40' : 'text-[#4a4238]/90'}`}>{item.text}</span>
+                        </button>
+                        {renderAssigneeDropdown(item.assignedTo, (member) => assignPriorityMember(item.id, member))}
+                        <button type="button" onClick={() => deleteDailyPriority(item.id)} className="p-1.5 text-[#4a4238]/35 hover:text-red-700 rounded-full transition-colors">
+                          <Trash2 size={14} />
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+
+                <div className="pt-4 border-t border-[#4a4238]/10">
+                  <PriorityQuickAddForm members={householdMembers} onAdd={addDailyPriority} />
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      };
 
 
 
@@ -12918,6 +14044,23 @@ const [cloudShopProducts, setCloudShopProducts] = useState(null);
                     Include Lunch
 
                   </label>
+
+<button
+                    type="button"
+                    onClick={randomizeWeeklyMealPlan}
+                    className="inline-flex items-center gap-1.5 bg-[#4a4238] text-white px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider hover:bg-[#3a332b] transition-colors"
+                    title="Fill the week with fresh, non-repeating real-food meals"
+                  >
+                    <Sparkles size={13} /> Randomize Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetWeeklyMealPlan}
+                    className="inline-flex items-center gap-1.5 bg-[#fdfbf7] text-[#4a4238]/80 border border-[#4a4238]/20 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider hover:border-[#798771] hover:text-[#4a4238] transition-colors"
+                    title="Clear all meals from This Week's Table"
+                  >
+                    <RotateCcw size={13} /> Reset Week
+                  </button>
 
                   <button
 
@@ -14925,7 +16068,9 @@ const [cloudShopProducts, setCloudShopProducts] = useState(null);
 
           {renderPrintableGroceryList()}
 
-          {renderPrintPreviewModal()}
+       {renderPrintPreviewModal()}
+
+       {renderHomePrintModal()}
 
           {renderRecipeModal()}
 
